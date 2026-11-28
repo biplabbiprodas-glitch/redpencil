@@ -19,6 +19,8 @@ public class MainActivity extends BridgeActivity {
             WebView wv = getBridge().getWebView();
             // Keep the app's engine running at high priority while the screen is off / app is in background.
             if (Build.VERSION.SDK_INT >= 26) wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+            // Let call sounds and voice play without waiting for a tap on the screen.
+            wv.getSettings().setMediaPlaybackRequiresUserGesture(false);
         } catch (Exception ignored) {}
         handleCallIntent(getIntent());
     }
