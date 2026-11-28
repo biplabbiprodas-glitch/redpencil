@@ -1383,3 +1383,27 @@ function applyTheme() {
   m.content = dark ? '#151112' : '#FBF7F4';
   document.querySelectorAll('#themeCard [data-th]').forEach(function (b) { b.classList.toggle('on', b.dataset.th === c); });
 }
+
+/* ================= relay (TURN) servers: lets voice through mobile networks ================= */
+// Phones on mobile data are usually behind carrier NAT, where calls connect but voice can't pass
+// directly. A relay carries the voice in that case. Credentials come from RP_TURN_API (app-config.js)
+// and are kept on the device, refreshed twice a day.
+(function () {
+  var KEY = 'rp_turn_auto';
+  function fetchTurn() {
+    var url = window.RP_TURN_API; if (!url) return Promise.resolve();
+    return fetch(url).then(function (r) { return r.json(); }).then(function (list) {
+      if (Array.isArray(list) && list.length) localStorage.setItem(KEY, JSON.stringify({ t: Date.now(), list: list }));
+    }).catch(function () {});
+  }
+  var c = loadJSON(KEY);
+  if (!c || Date.now() - c.t > 12 * 3600e3) fetchTurn();
+  setInterval(fetchTurn, 12 * 3600e3);
+  var base = window.iceServers;
+  window.iceServers = function () {
+    var s = base();
+    var cc = loadJSON(KEY);
+    if (cc && Array.isArray(cc.list)) s = s.concat(cc.list.filter(function (x) { return x && x.urls && !/^stun:/.test([].concat(x.urls)[0]); }));
+    return s;
+  };
+})();
