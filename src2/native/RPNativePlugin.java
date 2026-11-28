@@ -264,6 +264,55 @@ public class RPNativePlugin extends Plugin {
         call.resolve();
     }
 
+    // ---- ringtone while the app is open on screen (played by Android, like a normal phone call) ----
+    private static android.media.MediaPlayer ringPlayer = null;
+
+    /** Start the Redpencil ringtone. data = the ringtone file (base64), saved once on the phone. */
+    @PluginMethod
+    public void ringStart(PluginCall call) {
+        stopRingNow(getContext());
+        PowerManager pm = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+        if (!(foreground && pm.isInteractive())) { JSObject r0 = new JSObject(); r0.put("skipped", true); call.resolve(r0); return; } // the incoming-call notification rings instead
+        try {
+            File f = new File(getContext().getCacheDir(), "redpencil_ring.wav");
+            String data = call.getString("data", "");
+            if (data != null && !data.isEmpty()) {
+                byte[] bytes = Base64.decode(data, Base64.DEFAULT);
+                if (!f.exists() || f.length() != bytes.length) { try (FileOutputStream o = new FileOutputStream(f)) { o.write(bytes); } }
+            }
+            android.media.MediaPlayer mp = new android.media.MediaPlayer();
+            mp.setAudioAttributes(new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
+            mp.setDataSource(f.getAbsolutePath());
+            mp.setLooping(true);
+            mp.prepare();
+            mp.start();
+            ringPlayer = mp;
+            JSObject r = new JSObject(); r.put("native", true); call.resolve(r);
+        } catch (Exception e) {
+            JSObject r = new JSObject(); r.put("native", false); r.put("error", String.valueOf(e.getMessage())); call.resolve(r);
+        }
+        try {
+            android.os.Vibrator v = (android.os.Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
+            android.media.AudioManager am = (android.media.AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+            if (v != null && am.getRingerMode() != android.media.AudioManager.RINGER_MODE_SILENT) {
+                long[] pat = new long[]{0, 700, 500, 700, 1700};
+                if (Build.VERSION.SDK_INT >= 26) v.vibrate(android.os.VibrationEffect.createWaveform(pat, 0));
+                else v.vibrate(pat, 0);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    @PluginMethod
+    public void ringStop(PluginCall call) { stopRingNow(getContext()); call.resolve(); }
+
+    static void stopRingNow(Context ctx) {
+        try { if (ringPlayer != null) { ringPlayer.stop(); ringPlayer.release(); } } catch (Exception ignored) {}
+        ringPlayer = null;
+        try { android.os.Vibrator v = (android.os.Vibrator) ctx.getSystemService(Context.VIBRATOR_SERVICE); if (v != null) v.cancel(); } catch (Exception ignored) {}
+    }
+
     /** Heartbeat from the app screen: while these arrive, the app listens for calls itself. */
     @PluginMethod
     public void beat(PluginCall call) {
