@@ -413,4 +413,43 @@ public class RPNativePlugin extends Plugin {
         } catch (ActivityNotFoundException e) { call.reject("No app can open this file"); }
         catch (Exception e) { call.reject(e.getMessage()); }
     }
+
+    /** Call audio: on = phone-call audio mode (voice uses the call volume, not media volume); speaker = loudspeaker vs earpiece.
+     *  A wired or Bluetooth headset, when connected, is always used instead of the loudspeaker. */
+    @PluginMethod
+    public void callAudio(PluginCall call) {
+        final boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        final boolean speaker = Boolean.TRUE.equals(call.getBoolean("speaker", true));
+        try {
+            android.media.AudioManager am = (android.media.AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+            if (on) {
+                am.setMode(android.media.AudioManager.MODE_IN_COMMUNICATION);
+                boolean headset = false;
+                if (Build.VERSION.SDK_INT >= 31) {
+                    android.media.AudioDeviceInfo spk = null;
+                    for (android.media.AudioDeviceInfo d : am.getAvailableCommunicationDevices()) {
+                        int t = d.getType();
+                        if (t == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) spk = d;
+                        if (t == android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET || t == android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+                            || t == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO || t == android.media.AudioDeviceInfo.TYPE_USB_HEADSET
+                            || t == 26 /* TYPE_BLE_HEADSET */) headset = true;
+                    }
+                    if (speaker && !headset && spk != null) am.setCommunicationDevice(spk);
+                    else am.clearCommunicationDevice();
+                } else {
+                    headset = am.isWiredHeadsetOn() || am.isBluetoothScoOn();
+                    am.setSpeakerphoneOn(speaker && !headset);
+                }
+                int max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_VOICE_CALL);
+                if (am.getStreamVolume(android.media.AudioManager.STREAM_VOICE_CALL) < (max * 6) / 10)
+                    am.setStreamVolume(android.media.AudioManager.STREAM_VOICE_CALL, (max * 8) / 10, 0);
+            } else {
+                if (Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice(); else am.setSpeakerphoneOn(false);
+                am.setMode(android.media.AudioManager.MODE_NORMAL);
+            }
+            final Activity act = getActivity();
+            if (act != null) act.runOnUiThread(() -> act.setVolumeControlStream(on ? android.media.AudioManager.STREAM_VOICE_CALL : android.media.AudioManager.USE_DEFAULT_STREAM_TYPE));
+        } catch (Exception ignored) {}
+        call.resolve();
+    }
 }
