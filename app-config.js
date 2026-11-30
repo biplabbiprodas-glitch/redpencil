@@ -9,5 +9,10 @@ window.RP_FIREBASE_CONFIG = {
   "appId": "1:186989646362:web:7ec5efb5a79e09537ab7a3"
 };
 
-// Optional TURN relay for strict mobile networks (fill in from metered.ca), or set it in the app's Settings.
+// Optional TURN relay for strict mobile networks, or set it in the app's Settings.
 window.RP_TURN = null;
+
+// Redpencil gateway server (Asterisk SIP gateway + TURN relay), e.g. '203-0-113-10.sslip.io'.
+// When set, calls use its relay automatically and the SIP line only needs an extension + password.
+window.RP_GATEWAY_HOST = '';
+if (window.RP_GATEWAY_HOST) window.RP_TURN_API = 'https://' + window.RP_GATEWAY_HOST + '/turn';

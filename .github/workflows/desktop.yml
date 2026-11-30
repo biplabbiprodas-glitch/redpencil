@@ -2,7 +2,7 @@ name: Build Redpencil Phone desktop (Mac & Windows)
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/desktop.yml', 'desktop/**']
+    paths: ['.github/workflows/desktop.yml', 'desktop/**', 'src2/*.js', 'app-config.js']
   workflow_dispatch:
 permissions:
   contents: write
@@ -20,6 +20,7 @@ jobs:
           mkdir app && tar -xJf base.tar.xz -C app
           patch app/www/index.html src2/index.diff
           cp src2/features.js ringtone.js app/www/
+          cp src2/callaudio.js app/www/ && sed -i 's|<script src="features.js"></script>|<script src="features.js"></script><script src="callaudio.js"></script>|' app/www/index.html && grep -c callaudio.js app/www/index.html
           cp app-config.js app/www/config.js
           pip install pillow
           (cd app && python3 ../make_logo_icons.py)
